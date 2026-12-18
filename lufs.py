@@ -19,19 +19,33 @@ def analisar_arquivo(caminho):
     lra = re.findall(r"LRA:\s+([-\d.]+)\s+LU", saida)
     peak = re.findall(r"Peak:\s+([-\d.]+)\s+dBFS", saida)
 
-    lufs_val = lufs_i[-1] if lufs_i else None
-    peak_val = peak[-1] if peak else None
-    lra_val = lra[-1] if lra else None
+    lufs_val = lufs_i[-1] if lufs_i else "N/A"
+    peak_val = peak[-1] if peak else "N/A"
+    lra_val = lra[-1] if lra else "N/A"
 
-    alerta = ""
-    if peak_val is not None and float(peak_val) > -1.0:
-        alerta = "  [!] Acima de -1.0 dBFS (risco de clipping em streaming)"
+    status = "OK"
+    if peak_val != "N/A" and float(peak_val) > -1.0:
+        status = "!CLIP"
 
-    print("-" * 45)
-    print(f"  Arquivo:           {os.path.basename(caminho)}")
-    print(f"  Integrated (LUFS): {lufs_val or 'N/A'} LUFS")
-    print(f"  True Peak:         {peak_val or 'N/A'} dBFS{alerta}")
-    print(f"  LRA (Dinâmica):    {lra_val or 'N/A'} LU")
+    return {
+        "nome": os.path.basename(caminho),
+        "lufs": lufs_val,
+        "peak": peak_val,
+        "lra": lra_val,
+        "status": status
+    }
+
+def truncar(texto, limite=22):
+    return texto if len(texto) <= limite else texto[:limite - 3] + "..."
+
+def imprimir_tabela(resultados):
+    linha = "-" * 54
+    print(f"\n{linha}")
+    print(f"{'ARQUIVO':<22} {'LUFS':>6} {'PEAK':>6} {'LRA':>5} {'ST':>6}")
+    print(linha)
+    for r in resultados:
+        print(f"{truncar(r['nome']):<22} {r['lufs']:>6} {r['peak']:>6} {r['lra']:>5} {r['status']:>6}")
+    print(f"{linha}\n")
 
 def main():
     if len(sys.argv) < 2:
@@ -52,14 +66,13 @@ def main():
         if not arquivos:
             print("Nenhum arquivo de áudio encontrado na pasta.")
             return
-        print(f"\nAnalisando {len(arquivos)} arquivo(s) em: {alvo}")
-        for arq in arquivos:
-            analisar_arquivo(arq)
+        print(f"Analisando {len(arquivos)} arquivo(s)...")
+        resultados = [analisar_arquivo(arq) for arq in arquivos]
     else:
-        print("")
-        analisar_arquivo(alvo)
+        print(f"Analisando {os.path.basename(alvo)}...")
+        resultados = [analisar_arquivo(alvo)]
 
-    print("-" * 45 + "\n")
+    imprimir_tabela(resultados)
 
 if __name__ == "__main__":
     main()
